@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etiquetas de pedidos</title>
+<style>
+:root{--fondo:#eef1f4;--panel:#fff;--texto:#17212b;--borde:#b8c2cc;--boton:#0b5cad;--err:#c62828}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--fondo:#141a20;--panel:#1e2630;--texto:#e8edf2;--borde:#46525f;--boton:#2f7fd1;--err:#ff8a80}}
+body{margin:0;padding:16px;background:var(--fondo);color:var(--texto);font:16px "Segoe UI",Arial,sans-serif}
+main{max-width:820px;margin:auto}
+h1{font-size:1.5rem}
+textarea,input,select{box-sizing:border-box;background:var(--panel);color:var(--texto);border:1px solid var(--borde);border-radius:4px;padding:8px;font:inherit}
+textarea{width:100%;height:150px}
+input{width:80px}
+.ops{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}
+.ops label{display:grid;gap:4px}
+button{background:var(--boton);color:#fff;border:0;border-radius:4px;padding:10px 20px;font:inherit;cursor:pointer}
+button:disabled{opacity:.4}
+#hojas{display:flex;flex-wrap:wrap;gap:2mm}
+.etq{box-sizing:border-box;width:var(--w);height:var(--h);overflow:hidden;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;border:.6mm solid #000;border-radius:2mm;display:flex;flex-direction:column;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.marca{background:#000;color:#fff;text-align:center;font:700 calc(var(--h)*.177)/1.39 Arial,Helvetica,sans-serif;letter-spacing:.09em}
+.cuerpo{flex:1;display:flex;min-height:0}
+.info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:0 3.5mm;line-height:1.1}
+.chico{font-size:calc(var(--h)*.097*var(--k,1));font-weight:700}
+.num{font-size:calc(var(--h)*.242*var(--k,1));font-weight:700;line-height:1.05}
+.nom{font-size:calc(var(--h)*.176);font-weight:700;overflow-wrap:anywhere}
+.pieza{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:24%;border-left:.7mm solid #000;font-size:calc(var(--h)*.09)}
+.pieza b{font-size:calc(var(--h)*.27)}
+.fila{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.fila input[type=text]{flex:1;min-width:160px}
+.barras{height:calc(var(--h) + 14mm)}
+.codigo{box-sizing:border-box;border-top:.7mm solid #000;height:15mm;padding-top:1.4mm;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.6mm;font:400 5mm/1.05 Arial,Helvetica,sans-serif;letter-spacing:.12em}
+.codigo svg{width:calc(100% - 9mm);height:6.8mm}
+/* diseño "barra lateral" */
+.d-lateral{flex-direction:row;border-width:.5mm;border-radius:1.5mm}
+.vert{width:calc(var(--h)*.243);flex:none;background:#000;color:#fff;display:flex;align-items:center;justify-content:center}
+.vert span{writing-mode:vertical-rl;transform:rotate(180deg);font:700 calc(var(--h)*.106)/1 Arial,Helvetica,sans-serif;letter-spacing:.12em;white-space:nowrap}
+.der{flex:1;min-width:0;display:flex;flex-direction:column}
+.d-lateral .cuerpo{flex:1;min-height:0}
+.d-lateral .info{padding:0 4mm}
+.d-lateral .chico{font-size:calc(var(--h)*.089*var(--k,1));letter-spacing:.08em;text-transform:uppercase;line-height:1.15}
+.d-lateral .num{font-size:calc(var(--h)*.273*var(--k,1))}
+.d-lateral .num+.chico{margin-top:1.2mm}
+.fila input.num-in[type=text]{flex:none;min-width:0;width:110px;font-weight:700}
+.fila input.cod[type=text]{flex:none;min-width:0;width:170px;font-family:ui-monospace,Consolas,monospace}
+.fila .cod-wrap{display:flex;align-items:center;gap:4px}
+.fila .nuevo{padding:6px 10px}
+.fila input.mal{border-color:var(--err);outline:1px solid var(--err)}
+.fila .err{flex-basis:100%;color:var(--err);font-size:.85rem}
+.fila .err:empty{display:none}
+#sync{margin:14px 0}
+#sync summary{cursor:pointer}
+#sync label{display:grid;gap:4px;margin:10px 0}
+#sync input{width:100%}
+#sync .botones{display:flex;gap:8px;flex-wrap:wrap}
+#sync-estado{font-size:.9rem;margin:8px 0 0}
+body:not(.cb) .cod-wrap,body:not(.cb) .err{display:none}
+@media print{
+body{background:#fff;padding:0}
+main{max-width:none}
+.no{display:none}
+body.termica #hojas{display:block}
+body.termica .etq{break-after:page}
+body.termica .etq:last-child{break-after:auto}
+}
+</style>
+<style id="pagina"></style>
+</head>
+<body>
+<main>
+<div class="no">
+<h1>Etiquetas de pedidos</h1>
+<p>Copia los pedidos de la página (Ctrl + C) y pégalos aquí (Ctrl + V). Si un pedido viene en partes, cambia su número de piezas.</p>
+<textarea id="datos" aria-label="Pedidos" placeholder="12345   Juan Pérez   16/12/2026"></textarea>
+<div class="ops">
+<label>Impresora<select id="tipo"><option value="hoja">Hoja A4</option><option value="termica">Térmica de etiquetas</option></select></label>
+<label>Diseño<select id="diseno"><option value="lateral">Barra lateral</option><option value="clasico">Encabezado negro</option></select></label>
+<label>Ancho (mm)<input id="ancho" type="number" value="90" min="20"></label>
+<label>Alto (mm)<input id="alto" type="number" value="33" min="15"></label>
+<label>Código de barras<input id="barras" type="checkbox"></label>
+<button id="imprimir" disabled>Imprimir</button>
+</div>
+<div id="lista"></div>
+<p id="estado" role="status">Todavía no hay pedidos.</p>
+<details id="sync">
+<summary>Guardar los códigos en Google Drive (para usar varias computadoras)</summary>
+<label>Dirección del script (termina en /exec)<input id="sync-url" type="text" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec"></label>
+<label>Clave<input id="sync-clave" type="password" autocomplete="off"></label>
+<div class="botones"><button id="sync-guardar" type="button">Guardar y probar</button><button id="sync-quitar" type="button">Desconectar</button></div>
+<p id="sync-estado" role="status">Sin conectar: los códigos se recuerdan solo en este equipo.</p>
+</details>
+</div>
+<div id="hojas"></div>
+</main>
+<script>/* JsBarcode 3.11.6, licencia MIT, (c) Johan Lindell */
+/*! JsBarcode v3.11.6 | (c) Johan Lindell | MIT license */
+!function(t){var e={};function n(r){if(e[r])return e[r].exports;var o=e[r]={i:r,l:!1,exports:{}};return t[r].call(o.exports,o,o.exports,n),o.l=!0,o.exports}n.m=t,n.c=e,n.d=function(t,e,r){n.o(t,e)||Object.defineProperty(t,e,{enumerable:!0,get:r})},n.r=function(t){"undefined"!=typeof Symbol&&Symbol.toStringTag&&Object.defineProperty(t,Symbol.toStringTag,{value:"Module"}),Object.defineProperty(t,"__esModule",{value:!0})},n.t=function(t,e){if(1&e&&(t=n(t)),8&e)return t;if(4&e&&"object"==typeof t&&t&&t.__esModule)return t;var r=Object.create(null);if(n.r(r),Object.defineProperty(r,"default",{enumerable:!0,value:t}),2&e&&"string"!=typeof t)for(var o in t)n.d(r,o,function(e){return t[e]}.bind(null,o));return r},n.n=function(t){var e=t&&t.__esModule?function(){return t.default}:function(){return t};return n.d(e,"a",e),e},n.o=function(t,e){return Object.prototype.hasOwnProperty.call(t,e)},n.p="",n(n.s=7)}([function(t,e,n){"use strict";var r;function o(t,e,n){return e in t?Object.defineProperty(t,e,{value:n,enumerable:!0,configurable:!0,writable:!0}):t[e]=n,t}Object.defineProperty(e,"__esModule",{value:!0});var i=e.SET_A=0,a=e.SET_B=1,u=e.SET_C=2,s=(e.SHIFT=98,e.START_A=103),f=e.START_B=104,c=e.START_C=105;e.MODULO=103,e.STOP=106,e.FNC1=207,e.SET_BY_CODE=(o(r={},s,i),o(r,f,a),o(r,c,u),r),e.SWAP={101:i,100:a,99:u},e.A_START_CHAR=String.fromCharCode(208),e.B_START_CHAR=String.fromCharCode(209),e.C_START_CHAR=String.fromCharCode(210),e.A_CHARS="[\0-_È-Ï]",e.B_CHARS="[ -È-Ï]",e.C_CHARS="(Ï*[0-9]{2}Ï*)",e.BARS=[11011001100,11001101100,11001100110,10010011e3,10010001100,10001001100,10011001e3,10011000100,10001100100,11001001e3,11001000100,11000100100,10110011100,10011011100,10011001110,10111001100,10011101100,10011100110,11001110010,11001011100,11001001110,11011100100,11001110100,11101101110,11101001100,11100101100,11100100110,11101100100,11100110100,11100110010,11011011e3,11011000110,11000110110,10100011e3,10001011e3,10001000110,10110001e3,10001101e3,10001100010,11010001e3,11000101e3,11000100010,10110111e3,10110001110,10001101110,10111011e3,10111000110,10001110110,11101110110,11010001110,11000101110,11011101e3,11011100010,11011101110,11101011e3,11101000110,11100010110,11101101e3,11101100010,11100011010,11101111010,11001000010,11110001010,1010011e4,10100001100,1001011e4,10010000110,10000101100,10000100110,1011001e4,10110000100,1001101e4,10011000010,10000110100,10000110010,11000010010,1100101e4,11110111010,11000010100,10001111010,10100111100,10010111100,10010011110,10111100100,10011110100,10011110010,11110100100,11110010100,11110010010,11011011110,11011110110,11110110110,10101111e3,10100011110,10001011110,10111101e3,10111100010,11110101e3,11110100010,10111011110,10111101110,11101011110,11110101110,11010000100,1101001e4,11010011100,1100011101011]},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r,o=function(){function t(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,r.key,r)}}return function(e,n,r){return n&&t(e.prototype,n),r&&t(e,r),e}}(),i=n(11),a=(r=i)&&r.__esModule?r:{default:r},u=n(0);var s=function(t){function e(t,n){!function(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}(this,e);var r=function(t,e){if(!t)throw new ReferenceError("this hasn't been initialised - super() hasn't been called");return!e||"object"!=typeof e&&"function"!=typeof e?t:e}(this,(e.__proto__||Object.getPrototypeOf(e)).call(this,t.substring(1),n));return r.bytes=t.split("").map((function(t){return t.charCodeAt(0)})),r}return function(t,e){if("function"!=typeof e&&null!==e)throw new TypeError("Super expression must either be null or a function, not "+typeof e);t.prototype=Object.create(e&&e.prototype,{constructor:{value:t,enumerable:!1,writable:!0,configurable:!0}}),e&&(Object.setPrototypeOf?Object.setPrototypeOf(t,e):t.__proto__=e)}(e,t),o(e,[{key:"valid",value:function(){return/^[\x00-\x7F\xC8-\xD3]+$/.test(this.data)}},{key:"encode",value:function(){var t=this.bytes,n=t.shift()-105,r=u.SET_BY_CODE[n];if(void 0===r)throw new RangeError("The encoding does not start with a start character.");!0===this.shouldEncodeAsEan128()&&t.unshift(u.FNC1);var o=e.next(t,1,r);return{text:this.text===this.data?this.text.replace(/[^\x20-\x7E]/g,""):this.text,data:e.getBar(n)+o.result+e.getBar((o.checksum+n)%u.MODULO)+e.getBar(u.STOP)}}},{key:"shouldEncodeAsEan128",value:function(){var t=this.options.ean128||!1;return"string"==typeof t&&(t="true"===t.toLowerCase()),t}}],[{key:"getBar",value:function(t){return u.BARS[t]?u.BARS[t].toString():""}},{key:"correctIndex",value:function(t,e){if(e===u.SET_A){var n=t.shift();return n<32?n+64:n-32}return e===u.SET_B?t.shift()-32:10*(t.shift()-48)+t.shift()-48}},{key:"next",value:function(t,n,r){if(!t.length)return{result:"",checksum:0};var o=void 0,i=void 0;if(t[0]>=200){i=t.shift()-105;var a=u.SWAP[i];void 0!==a?o=e.next(t,n+1,a):(r!==u.SET_A&&r!==u.SET_B||i!==u.SHIFT||(t[0]=r===u.SET_A?t[0]>95?t[0]-96:t[0]:t[0]<32?t[0]+96:t[0]),o=e.next(t,n+1,r))}else i=e.correctIndex(t,r),o=e.next(t,n+1,r);var s=i*n;return{result:e.getBar(i)+o.result,checksum:s+o.checksum}}}]),e}(a.default);e.default=s},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r=Object.assign||function(t){for(var e=1;e<arguments.length;e++){var n=arguments[e];for(var r in n)Object.prototype.hasOwnProperty.call(n,r)&&(t[r]=n[r])}return t};e.default=function(t,e){return r({},t,e)}},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0}),e.default=function(t){var e=["width","height","textMargin","fontSize","margin","marginTop","marginBottom","marginLeft","marginRight"];for(var n in e)e.hasOwnProperty(n)&&(n=e[n],"string"==typeof t[n]&&(t[n]=parseInt(t[n],10)));"string"==typeof t.displayValue&&(t.displayValue="false"!=t.displayValue);return t}},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r={width:2,height:100,format:"auto",displayValue:!0,fontOptions:"",font:"monospace",text:void 0,textAlign:"center",textPosition:"bottom",textMargin:2,fontSize:20,background:"#ffffff",lineColor:"#000000",margin:10,marginTop:void 0,marginBottom:void 0,marginLeft:void 0,marginRight:void 0,valid:function(){}};e.default=r},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0}),e.getTotalWidthOfEncodings=e.calculateEncodingAttributes=e.getBarcodePadding=e.getEncodingHeight=e.getMaximumHeightOfEncodings=void 0;var r,o=n(2),i=(r=o)&&r.__esModule?r:{default:r};function a(t,e){return e.height+(e.displayValue&&t.text.length>0?e.fontSize+e.textMargin:0)+e.marginTop+e.marginBottom}function u(t,e,n){if(n.displayValue&&e<t){if("center"==n.textAlign)return Math.floor((t-e)/2);if("left"==n.textAlign)return 0;if("right"==n.textAlign)return Math.floor(t-e)}return 0}function s(t,e,n){var r;if(n)r=n;else{if("undefined"==typeof document)return 0;r=document.createElement("canvas").getContext("2d")}r.font=e.fontOptions+" "+e.fontSize+"px "+e.font;var o=r.measureText(t);return o?o.width:0}e.getMaximumHeightOfEncodings=function(t){for(var e=0,n=0;n<t.length;n++)t[n].height>e&&(e=t[n].height);return e},e.getEncodingHeight=a,e.getBarcodePadding=u,e.calculateEncodingAttributes=function(t,e,n){for(var r=0;r<t.length;r++){var o,f=t[r],c=(0,i.default)(e,f.options);o=c.displayValue?s(f.text,c,n):0;var l=f.data.length*c.width;f.width=Math.ceil(Math.max(o,l)),f.height=a(f,c),f.barcodePadding=u(o,l,c)}},e.getTotalWidthOfEncodings=function(t){for(var e=0,n=0;n<t.length;n++)e+=t[n].width;return e}},function(t,e,n){"use strict";function r(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}function o(t,e){if(!t)throw new ReferenceError("this hasn't been initialised - super() hasn't been called");return!e||"object"!=typeof e&&"function"!=typeof e?t:e}function i(t,e){if("function"!=typeof e&&null!==e)throw new TypeError("Super expression must either be null or a function, not "+typeof e);t.prototype=Object.create(e&&e.prototype,{constructor:{value:t,enumerable:!1,writable:!0,configurable:!0}}),e&&(Object.setPrototypeOf?Object.setPrototypeOf(t,e):t.__proto__=e)}Object.defineProperty(e,"__esModule",{value:!0});var a=function(t){function e(t,n){r(this,e);var i=o(this,(e.__proto__||Object.getPrototypeOf(e)).call(this));return i.name="InvalidInputException",i.symbology=t,i.input=n,i.message='"'+i.input+'" is not a valid input for '+i.symbology,i}return i(e,Error),e}(),u=function(t){function e(){r(this,e);var t=o(this,(e.__proto__||Object.getPrototypeOf(e)).call(this));return t.name="InvalidElementException",t.message="Not supported type to render on",t}return i(e,Error),e}(),s=function(t){function e(){r(this,e);var t=o(this,(e.__proto__||Object.getPrototypeOf(e)).call(this));return t.name="NoElementException",t.message="No element to render on.",t}return i(e,Error),e}();e.InvalidInputException=a,e.InvalidElementException=u,e.NoElementException=s},function(t,e,n){"use strict";var r=d(n(8)),o=d(n(2)),i=d(n(16)),a=d(n(17)),u=d(n(18)),s=d(n(3)),f=d(n(24)),c=n(6),l=d(n(4));function d(t){return t&&t.__esModule?t:{default:t}}var p=function(){},h=function(t,e,n){var r=new p;if(void 0===t)throw Error("No element to render on was provided.");return r._renderProperties=(0,u.default)(t),r._encodings=[],r._options=l.default,r._errorHandler=new f.default(r),void 0!==e&&((n=n||{}).format||(n.format=b()),r.options(n)[n.format](e,n).render()),r};for(var v in h.getModule=function(t){return r.default[t]},r.default)r.default.hasOwnProperty(v)&&g(r.default,v);function g(t,e){p.prototype[e]=p.prototype[e.toUpperCase()]=p.prototype[e.toLowerCase()]=function(n,r){var i=this;return i._errorHandler.wrapBarcodeCall((function(){r.text=void 0===r.text?void 0:""+r.text;var a=(0,o.default)(i._options,r);a=(0,s.default)(a);var u=t[e],f=y(n,u,a);return i._encodings.push(f),i}))}}function y(t,e,n){var r=new e(t=""+t,n);if(!r.valid())throw new c.InvalidInputException(r.constructor.name,t);var a=r.encode();a=(0,i.default)(a);for(var u=0;u<a.length;u++)a[u].options=(0,o.default)(n,a[u].options);return a}function b(){return r.default.CODE128?"CODE128":Object.keys(r.default)[0]}function _(t,e,n){e=(0,i.default)(e);for(var r=0;r<e.length;r++)e[r].options=(0,o.default)(n,e[r].options),(0,a.default)(e[r].options);(0,a.default)(n),new(0,t.renderer)(t.element,e,n).render(),t.afterRender&&t.afterRender()}p.prototype.options=function(t){return this._options=(0,o.default)(this._options,t),this},p.prototype.blank=function(t){var e=new Array(t+1).join("0");return this._encodings.push({data:e}),this},p.prototype.init=function(){var t;if(this._renderProperties)for(var e in Array.isArray(this._renderProperties)||(this._renderProperties=[this._renderProperties]),this._renderProperties){t=this._renderProperties[e];var n=(0,o.default)(this._options,t.options);"auto"==n.format&&(n.format=b()),this._errorHandler.wrapBarcodeCall((function(){var e=y(n.value,r.default[n.format.toUpperCase()],n);_(t,e,n)}))}},p.prototype.render=function(){if(!this._renderProperties)throw new c.NoElementException;if(Array.isArray(this._renderProperties))for(var t=0;t<this._renderProperties.length;t++)_(this._renderProperties[t],this._encodings,this._options);else _(this._renderProperties,this._encodings,this._options);return this},p.prototype._defaults=l.default,"undefined"!=typeof window&&(window.JsBarcode=h),"undefined"!=typeof jQuery&&(jQuery.fn.JsBarcode=function(t,e){var n=[];return jQuery(this).each((function(){n.push(this)})),h(n,t,e)}),t.exports=h},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r=n(9);e.default={CODE128:r.CODE128,CODE128A:r.CODE128A,CODE128B:r.CODE128B,CODE128C:r.CODE128C}},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0}),e.CODE128C=e.CODE128B=e.CODE128A=e.CODE128=void 0;var r=u(n(10)),o=u(n(13)),i=u(n(14)),a=u(n(15));function u(t){return t&&t.__esModule?t:{default:t}}e.CODE128=r.default,e.CODE128A=o.default,e.CODE128B=i.default,e.CODE128C=a.default},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r=i(n(1)),o=i(n(12));function i(t){return t&&t.__esModule?t:{default:t}}function a(t,e){if(!t)throw new ReferenceError("this hasn't been initialised - super() hasn't been called");return!e||"object"!=typeof e&&"function"!=typeof e?t:e}var u=function(t){function e(t,n){if(function(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}(this,e),/^[\x00-\x7F\xC8-\xD3]+$/.test(t))var r=a(this,(e.__proto__||Object.getPrototypeOf(e)).call(this,(0,o.default)(t),n));else r=a(this,(e.__proto__||Object.getPrototypeOf(e)).call(this,t,n));return a(r)}return function(t,e){if("function"!=typeof e&&null!==e)throw new TypeError("Super expression must either be null or a function, not "+typeof e);t.prototype=Object.create(e&&e.prototype,{constructor:{value:t,enumerable:!1,writable:!0,configurable:!0}}),e&&(Object.setPrototypeOf?Object.setPrototypeOf(t,e):t.__proto__=e)}(e,t),e}(r.default);e.default=u},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});e.default=function t(e,n){!function(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}(this,t),this.data=e,this.text=n.text||e,this.options=n}},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r=n(0),o=function(t){return t.match(new RegExp("^"+r.A_CHARS+"*"))[0].length},i=function(t){return t.match(new RegExp("^"+r.B_CHARS+"*"))[0].length},a=function(t){return t.match(new RegExp("^"+r.C_CHARS+"*"))[0]};function u(t,e){var n=e?r.A_CHARS:r.B_CHARS,o=t.match(new RegExp("^("+n+"+?)(([0-9]{2}){2,})([^0-9]|$)"));if(o)return o[1]+String.fromCharCode(204)+s(t.substring(o[1].length));var i=t.match(new RegExp("^"+n+"+"))[0];return i.length===t.length?t:i+String.fromCharCode(e?205:206)+u(t.substring(i.length),!e)}function s(t){var e=a(t),n=e.length;if(n===t.length)return t;t=t.substring(n);var r=o(t)>=i(t);return e+String.fromCharCode(r?206:205)+u(t,r)}e.default=function(t){var e=void 0;if(a(t).length>=2)e=r.C_START_CHAR+s(t);else{var n=o(t)>i(t);e=(n?r.A_START_CHAR:r.B_START_CHAR)+u(t,n)}return e.replace(/[\xCD\xCE]([^])[\xCD\xCE]/,(function(t,e){return String.fromCharCode(203)+e}))}},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r,o=function(){function t(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,r.key,r)}}return function(e,n,r){return n&&t(e.prototype,n),r&&t(e,r),e}}(),i=n(1),a=(r=i)&&r.__esModule?r:{default:r},u=n(0);var s=function(t){function e(t,n){return function(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}(this,e),function(t,e){if(!t)throw new ReferenceError("this hasn't been initialised - super() hasn't been called");return!e||"object"!=typeof e&&"function"!=typeof e?t:e}(this,(e.__proto__||Object.getPrototypeOf(e)).call(this,u.A_START_CHAR+t,n))}return function(t,e){if("function"!=typeof e&&null!==e)throw new TypeError("Super expression must either be null or a function, not "+typeof e);t.prototype=Object.create(e&&e.prototype,{constructor:{value:t,enumerable:!1,writable:!0,configurable:!0}}),e&&(Object.setPrototypeOf?Object.setPrototypeOf(t,e):t.__proto__=e)}(e,t),o(e,[{key:"valid",value:function(){return new RegExp("^"+u.A_CHARS+"+$").test(this.data)}}]),e}(a.default);e.default=s},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r,o=function(){function t(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,r.key,r)}}return function(e,n,r){return n&&t(e.prototype,n),r&&t(e,r),e}}(),i=n(1),a=(r=i)&&r.__esModule?r:{default:r},u=n(0);var s=function(t){function e(t,n){return function(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}(this,e),function(t,e){if(!t)throw new ReferenceError("this hasn't been initialised - super() hasn't been called");return!e||"object"!=typeof e&&"function"!=typeof e?t:e}(this,(e.__proto__||Object.getPrototypeOf(e)).call(this,u.B_START_CHAR+t,n))}return function(t,e){if("function"!=typeof e&&null!==e)throw new TypeError("Super expression must either be null or a function, not "+typeof e);t.prototype=Object.create(e&&e.prototype,{constructor:{value:t,enumerable:!1,writable:!0,configurable:!0}}),e&&(Object.setPrototypeOf?Object.setPrototypeOf(t,e):t.__proto__=e)}(e,t),o(e,[{key:"valid",value:function(){return new RegExp("^"+u.B_CHARS+"+$").test(this.data)}}]),e}(a.default);e.default=s},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r,o=function(){function t(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,r.key,r)}}return function(e,n,r){return n&&t(e.prototype,n),r&&t(e,r),e}}(),i=n(1),a=(r=i)&&r.__esModule?r:{default:r},u=n(0);var s=function(t){function e(t,n){return function(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}(this,e),function(t,e){if(!t)throw new ReferenceError("this hasn't been initialised - super() hasn't been called");return!e||"object"!=typeof e&&"function"!=typeof e?t:e}(this,(e.__proto__||Object.getPrototypeOf(e)).call(this,u.C_START_CHAR+t,n))}return function(t,e){if("function"!=typeof e&&null!==e)throw new TypeError("Super expression must either be null or a function, not "+typeof e);t.prototype=Object.create(e&&e.prototype,{constructor:{value:t,enumerable:!1,writable:!0,configurable:!0}}),e&&(Object.setPrototypeOf?Object.setPrototypeOf(t,e):t.__proto__=e)}(e,t),o(e,[{key:"valid",value:function(){return new RegExp("^"+u.C_CHARS+"+$").test(this.data)}}]),e}(a.default);e.default=s},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0}),e.default=function(t){var e=[];return function t(n){if(Array.isArray(n))for(var r=0;r<n.length;r++)t(n[r]);else n.text=n.text||"",n.data=n.data||"",e.push(n)}(t),e}},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0}),e.default=function(t){return t.marginTop=t.marginTop||t.margin,t.marginBottom=t.marginBottom||t.margin,t.marginRight=t.marginRight||t.margin,t.marginLeft=t.marginLeft||t.margin,t}},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(t){return typeof t}:function(t){return t&&"function"==typeof Symbol&&t.constructor===Symbol&&t!==Symbol.prototype?"symbol":typeof t},o=u(n(19)),i=u(n(20)),a=n(6);function u(t){return t&&t.__esModule?t:{default:t}}function s(t){if("string"==typeof t)return function(t){var e=document.querySelectorAll(t);if(0===e.length)return;for(var n=[],r=0;r<e.length;r++)n.push(s(e[r]));return n}(t);if(Array.isArray(t)){for(var e=[],n=0;n<t.length;n++)e.push(s(t[n]));return e}if("undefined"!=typeof HTMLCanvasElement&&t instanceof HTMLImageElement)return u=t,{element:f=document.createElement("canvas"),options:(0,o.default)(u),renderer:i.default.CanvasRenderer,afterRender:function(){u.setAttribute("src",f.toDataURL())}};if(t&&t.nodeName&&"svg"===t.nodeName.toLowerCase()||"undefined"!=typeof SVGElement&&t instanceof SVGElement)return{element:t,options:(0,o.default)(t),renderer:i.default.SVGRenderer};if("undefined"!=typeof HTMLCanvasElement&&t instanceof HTMLCanvasElement)return{element:t,options:(0,o.default)(t),renderer:i.default.CanvasRenderer};if(t&&t.getContext)return{element:t,renderer:i.default.CanvasRenderer};if(t&&"object"===(void 0===t?"undefined":r(t))&&!t.nodeName)return{element:t,renderer:i.default.ObjectRenderer};throw new a.InvalidElementException;var u,f}e.default=s},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r=i(n(3)),o=i(n(4));function i(t){return t&&t.__esModule?t:{default:t}}e.default=function(t){var e={};for(var n in o.default)o.default.hasOwnProperty(n)&&(t.hasAttribute("jsbarcode-"+n.toLowerCase())&&(e[n]=t.getAttribute("jsbarcode-"+n.toLowerCase())),t.hasAttribute("data-"+n.toLowerCase())&&(e[n]=t.getAttribute("data-"+n.toLowerCase())));return e.value=t.getAttribute("jsbarcode-value")||t.getAttribute("data-value"),e=(0,r.default)(e)}},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r=a(n(21)),o=a(n(22)),i=a(n(23));function a(t){return t&&t.__esModule?t:{default:t}}e.default={CanvasRenderer:r.default,SVGRenderer:o.default,ObjectRenderer:i.default}},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r,o=function(){function t(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,r.key,r)}}return function(e,n,r){return n&&t(e.prototype,n),r&&t(e,r),e}}(),i=n(2),a=(r=i)&&r.__esModule?r:{default:r},u=n(5);var s=function(){function t(e,n,r){!function(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}(this,t),this.canvas=e,this.encodings=n,this.options=r}return o(t,[{key:"render",value:function(){if(!this.canvas.getContext)throw new Error("The browser does not support canvas.");this.prepareCanvas();for(var t=0;t<this.encodings.length;t++){var e=(0,a.default)(this.options,this.encodings[t].options);this.drawCanvasBarcode(e,this.encodings[t]),this.drawCanvasText(e,this.encodings[t]),this.moveCanvasDrawing(this.encodings[t])}this.restoreCanvas()}},{key:"prepareCanvas",value:function(){var t=this.canvas.getContext("2d");t.save(),(0,u.calculateEncodingAttributes)(this.encodings,this.options,t);var e=(0,u.getTotalWidthOfEncodings)(this.encodings),n=(0,u.getMaximumHeightOfEncodings)(this.encodings);this.canvas.width=e+this.options.marginLeft+this.options.marginRight,this.canvas.height=n,t.clearRect(0,0,this.canvas.width,this.canvas.height),this.options.background&&(t.fillStyle=this.options.background,t.fillRect(0,0,this.canvas.width,this.canvas.height)),t.translate(this.options.marginLeft,0)}},{key:"drawCanvasBarcode",value:function(t,e){var n,r=this.canvas.getContext("2d"),o=e.data;n="top"==t.textPosition?t.marginTop+t.fontSize+t.textMargin:t.marginTop,r.fillStyle=t.lineColor;for(var i=0;i<o.length;i++){var a=i*t.width+e.barcodePadding;"1"===o[i]?r.fillRect(a,n,t.width,t.height):o[i]&&r.fillRect(a,n,t.width,t.height*o[i])}}},{key:"drawCanvasText",value:function(t,e){var n,r,o=this.canvas.getContext("2d"),i=t.fontOptions+" "+t.fontSize+"px "+t.font;t.displayValue&&(r="top"==t.textPosition?t.marginTop+t.fontSize-t.textMargin:t.height+t.textMargin+t.marginTop+t.fontSize,o.font=i,"left"==t.textAlign||e.barcodePadding>0?(n=0,o.textAlign="left"):"right"==t.textAlign?(n=e.width-1,o.textAlign="right"):(n=e.width/2,o.textAlign="center"),o.fillText(e.text,n,r))}},{key:"moveCanvasDrawing",value:function(t){this.canvas.getContext("2d").translate(t.width,0)}},{key:"restoreCanvas",value:function(){this.canvas.getContext("2d").restore()}}]),t}();e.default=s},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r,o=function(){function t(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,r.key,r)}}return function(e,n,r){return n&&t(e.prototype,n),r&&t(e,r),e}}(),i=n(2),a=(r=i)&&r.__esModule?r:{default:r},u=n(5);var s="http://www.w3.org/2000/svg",f=function(){function t(e,n,r){!function(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}(this,t),this.svg=e,this.encodings=n,this.options=r,this.document=r.xmlDocument||document}return o(t,[{key:"render",value:function(){var t=this.options.marginLeft;this.prepareSVG();for(var e=0;e<this.encodings.length;e++){var n=this.encodings[e],r=(0,a.default)(this.options,n.options),o=this.createGroup(t,r.marginTop,this.svg);this.setGroupOptions(o,r),this.drawSvgBarcode(o,r,n),this.drawSVGText(o,r,n),t+=n.width}}},{key:"prepareSVG",value:function(){for(;this.svg.firstChild;)this.svg.removeChild(this.svg.firstChild);(0,u.calculateEncodingAttributes)(this.encodings,this.options);var t=(0,u.getTotalWidthOfEncodings)(this.encodings),e=(0,u.getMaximumHeightOfEncodings)(this.encodings),n=t+this.options.marginLeft+this.options.marginRight;this.setSvgAttributes(n,e),this.options.background&&this.drawRect(0,0,n,e,this.svg).setAttribute("style","fill:"+this.options.background+";")}},{key:"drawSvgBarcode",value:function(t,e,n){var r,o=n.data;r="top"==e.textPosition?e.fontSize+e.textMargin:0;for(var i=0,a=0,u=0;u<o.length;u++)a=u*e.width+n.barcodePadding,"1"===o[u]?i++:i>0&&(this.drawRect(a-e.width*i,r,e.width*i,e.height,t),i=0);i>0&&this.drawRect(a-e.width*(i-1),r,e.width*i,e.height,t)}},{key:"drawSVGText",value:function(t,e,n){var r,o,i=this.document.createElementNS(s,"text");e.displayValue&&(i.setAttribute("style","font:"+e.fontOptions+" "+e.fontSize+"px "+e.font),o="top"==e.textPosition?e.fontSize-e.textMargin:e.height+e.textMargin+e.fontSize,"left"==e.textAlign||n.barcodePadding>0?(r=0,i.setAttribute("text-anchor","start")):"right"==e.textAlign?(r=n.width-1,i.setAttribute("text-anchor","end")):(r=n.width/2,i.setAttribute("text-anchor","middle")),i.setAttribute("x",r),i.setAttribute("y",o),i.appendChild(this.document.createTextNode(n.text)),t.appendChild(i))}},{key:"setSvgAttributes",value:function(t,e){var n=this.svg;n.setAttribute("width",t+"px"),n.setAttribute("height",e+"px"),n.setAttribute("x","0px"),n.setAttribute("y","0px"),n.setAttribute("viewBox","0 0 "+t+" "+e),n.setAttribute("xmlns",s),n.setAttribute("version","1.1"),n.setAttribute("style","transform: translate(0,0)")}},{key:"createGroup",value:function(t,e,n){var r=this.document.createElementNS(s,"g");return r.setAttribute("transform","translate("+t+", "+e+")"),n.appendChild(r),r}},{key:"setGroupOptions",value:function(t,e){t.setAttribute("style","fill:"+e.lineColor+";")}},{key:"drawRect",value:function(t,e,n,r,o){var i=this.document.createElementNS(s,"rect");return i.setAttribute("x",t),i.setAttribute("y",e),i.setAttribute("width",n),i.setAttribute("height",r),o.appendChild(i),i}}]),t}();e.default=f},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r=function(){function t(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,r.key,r)}}return function(e,n,r){return n&&t(e.prototype,n),r&&t(e,r),e}}();var o=function(){function t(e,n,r){!function(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}(this,t),this.object=e,this.encodings=n,this.options=r}return r(t,[{key:"render",value:function(){this.object.encodings=this.encodings}}]),t}();e.default=o},function(t,e,n){"use strict";Object.defineProperty(e,"__esModule",{value:!0});var r=function(){function t(t,e){for(var n=0;n<e.length;n++){var r=e[n];r.enumerable=r.enumerable||!1,r.configurable=!0,"value"in r&&(r.writable=!0),Object.defineProperty(t,r.key,r)}}return function(e,n,r){return n&&t(e.prototype,n),r&&t(e,r),e}}();var o=function(){function t(e){!function(t,e){if(!(t instanceof e))throw new TypeError("Cannot call a class as a function")}(this,t),this.api=e}return r(t,[{key:"handleCatch",value:function(t){if("InvalidInputException"!==t.name)throw t;if(this.api._options.valid===this.api._defaults.valid)throw t.message;this.api._options.valid(!1),this.api.render=function(){}}},{key:"wrapBarcodeCall",value:function(t){try{var e=t.apply(void 0,arguments);return this.api._options.valid(!0),e}catch(t){return this.handleCatch(t),this.api}}}]),t}();e.default=o}]);</script>
+<script>
+const $=id=>document.getElementById(id);
+const FECHA=/\b(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}-\d{2}-\d{2})\b/;
+const NUM=/(^|\s)#?((?:[A-Z]{1,5}-?)?\d{3,})(?=\s|$)/i;
+
+function leer(texto){
+  // Formato de Glaciar: "1234567 - Nombre Apellido"
+  const directos=[...texto.matchAll(/^\s*(\d{6,})[ \t]*[-–][ \t]*(.+?)\s*$/gm)].map(m=>({num:m[1],nombre:m[2]}));
+  if(directos.length) return [...new Map(directos.map(p=>[p.num,p])).values()];
+  const lista=[];
+  let p={};
+  const cerrar=()=>{ if(p.num) lista.push(p); p={}; };
+  for(const linea of texto.split('\n')){
+    for(let c of linea.split(/\t|;|\||\s[-–]\s|\s{2,}/)){
+      const f=c.match(FECHA);
+      if(f){ c=c.replace(f[0],''); }
+      c=c.replace(/\b\d{1,2}:\d{2}(:\d{2})?(\s?[ap]\.?\s?m\.?)?/i,'');
+      const n=c.match(NUM);
+      if(n){
+        if(p.num) cerrar();
+        p.num=n[2];
+        c=c.replace(n[0],' ');
+      }
+      if(f && !p.fecha) p.fecha=f[0];
+      c=c.trim();
+      if(!p.nombre && /\p{L}{2}/u.test(c) && !/\d|\$/.test(c)) p.nombre=c;
+    }
+  }
+  cerrar();
+  return lista;
+}
+
+function medidas(){
+  const w=Math.max(20,+$('ancho').value||90), h=Math.max(15,+$('alto').value||33);
+  document.documentElement.style.setProperty('--w',w+'mm');
+  document.documentElement.style.setProperty('--h',h+'mm');
+  const total=h+($('barras').checked?14:0);
+  const termica=$('tipo').value==='termica';
+  document.body.classList.toggle('termica',termica);
+  document.body.classList.toggle('cb',$('barras').checked);
+  ajustar();
+  $('pagina').textContent=termica?`@page{size:${w}mm ${total}mm;margin:0}`:'@page{size:A4;margin:8mm}';
+}
+
+let pedidos=[];
+const codigos=new Map(); // pedido -> código vigente (generado o editado)
+
+// Historial de códigos ya impresos (se guarda en este navegador)
+const CLAVE='laol-codigos-impresos';
+let hist={codes:{},last:{}}; // codes: código -> pedido | last: pedido -> último código impreso
+try{
+  const g=JSON.parse(localStorage.getItem(CLAVE)||'null');
+  if(g&&g.codes&&g.last) hist=g;
+}catch(e){}
+const guardar=()=>{ try{ localStorage.setItem(CLAVE,JSON.stringify(hist)); return true; }catch(e){ return false; } };
+
+function generar(){
+  const ocupados=new Set(codigos.values());
+  const ini=Math.floor(Math.random()*100000);
+  for(let i=0;i<100000;i++){
+    const c='LAOL0019'+String((ini+i)%100000).padStart(5,'0');
+    if(!ocupados.has(c)&&!Object.hasOwn(hist.codes,c)) return c;
+  }
+  return '';
+}
+
+function codigoDe(num){
+  if(!codigos.has(num)) codigos.set(num,Object.hasOwn(hist.last,num)?hist.last[num]:generar());
+  return codigos.get(num);
+}
+
+function validar(p){
+  const c=p.codigo;
+  if(!c) return 'Escribe un código.';
+  if(!/^[\x20-\x7E]+$/.test(c)) return 'Usa solo letras, números y símbolos básicos (sin acentos ni ñ).';
+  if(pedidos.some(o=>o!==p&&o.codigo===c)) return 'Este código está repetido en otro pedido de la lista.';
+  if(Object.hasOwn(hist.codes,c)&&hist.codes[c]!==p.num) return 'Este código ya se imprimió antes en el pedido '+hist.codes[c]+'.';
+  return '';
+}
+
+// ---- Sincronización con Google Drive (hoja de cálculo mediante Apps Script) ----
+let SYNC={url:'',clave:''};
+try{ const g=JSON.parse(localStorage.getItem('laol-sync')||'null'); if(g&&g.url) SYNC=g; }catch(e){}
+const sincronizado=()=>!!SYNC.url;
+const estadoSync=t=>{ $('sync-estado').textContent=t; };
+let ultimaSync=0;
+
+async function llamar(accion,datos={}){
+  const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),15000);
+  try{
+    const r=await fetch(SYNC.url,{method:'POST',body:JSON.stringify({...datos,accion,clave:SYNC.clave}),signal:ctl.signal});
+    if(!r.ok) throw new Error('error '+r.status);
+    const j=await r.json();
+    if(!j.ok) throw new Error(j.error||'respuesta inválida');
+    return j;
+  }catch(e){
+    throw new Error(e.name==='AbortError'?'tardó demasiado':e.message);
+  }finally{ clearTimeout(t); }
+}
+
+function mezclar(j){
+  Object.assign(hist.codes,j.codes||{});
+  Object.assign(hist.last,j.last||{});
+  guardar();
+}
+
+// Trae los códigos de Drive y sube los que este equipo tiene y Drive no
+async function sincronizar(){
+  if(!sincronizado()) return;
+  ultimaSync=Date.now();
+  estadoSync('Sincronizando…');
+  try{
+    const j=await llamar('listar');
+    const faltan=Object.entries(hist.codes).filter(([c])=>!Object.hasOwn(j.codes||{},c)).map(([codigo,pedido])=>({codigo,pedido}));
+    mezclar(j);
+    if(faltan.length) await llamar('registrar',{items:faltan});
+    estadoSync('Conectado a Drive · '+Object.keys(hist.codes).length+' códigos guardados.');
+  }catch(e){
+    estadoSync('No pude conectar con Drive ('+e.message+'). Se usa el historial de este equipo.');
+  }
+  etiquetas();
+}
+
+// Si el nombre del cliente es largo y no cabe, primero achica el nombre y, si hace falta, también el resto del texto
+function ajustar(){
+  const pasos=[];
+  for(let f=.95;f>=.6;f-=.05) pasos.push([f,1]);
+  for(let k=.95;k>=.65;k-=.05) pasos.push([.6,k]);
+  for(let f=.55;f>=.4;f-=.05) pasos.push([f,.65]);
+  for(const e of $('hojas').children){
+    const info=e.querySelector('.info'), nom=info&&info.querySelector('.nom');
+    if(!nom) continue;
+    nom.style.fontSize=''; info.style.removeProperty('--k');
+    // alto real que ocupa el texto (de la primera a la última línea) frente al alto disponible, dejando ~1 mm de aire
+    const cabe=()=>nom.getBoundingClientRect().bottom-info.firstElementChild.getBoundingClientRect().top<=info.clientHeight-4;
+    for(const [f,k] of pasos){
+      if(cabe()) break;
+      nom.style.fontSize=`calc(var(--h)*${(.176*f).toFixed(4)})`;
+      info.style.setProperty('--k',k.toFixed(2));
+    }
+  }
+}
+
+function nodo(etiqueta,clase,texto){
+  const d=document.createElement(etiqueta);
+  d.className=clase;
+  if(texto) d.textContent=texto;
+  return d;
+}
+
+function etiquetas(){
+  const todas=[], conBarras=$('barras').checked, lateral=$('diseno').value==='lateral';
+  for(const p of pedidos){
+    p.error=validar(p);
+    if(p.ui){
+      p.ui.msg.textContent=p.error;
+      p.ui.inp.classList.toggle('mal',!!p.error);
+      p.ui.inp.setAttribute('aria-invalid',p.error?'true':'false');
+    }
+  }
+  const hayError=conBarras&&pedidos.some(p=>p.error);
+  for(const p of pedidos){
+    for(let i=1;i<=p.piezas;i++){
+      const e=nodo('div','etq '+(lateral?'d-lateral':'d-clasico')), cuerpo=nodo('div','cuerpo'), info=nodo('div','info');
+      info.append(nodo('div','chico','N° Pedido Web'),nodo('div','num',p.num),nodo('div','chico','Cliente'),nodo('div','nom',p.nombre));
+      cuerpo.append(info);
+      if(p.piezas>1){
+        const caja=nodo('div','pieza','Pieza');
+        caja.append(nodo('b','',i+'/'+p.piezas));
+        cuerpo.append(caja);
+      }
+      let zona=null;
+      if(conBarras){
+        zona=nodo('div','codigo');
+        if(p.error) zona.append(nodo('div','','Código inválido'));
+        else{
+          const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+          JsBarcode(svg,p.codigo,{format:'CODE128',displayValue:false,margin:0});
+          svg.setAttribute('preserveAspectRatio','none');
+          zona.append(svg,nodo('div','',p.codigo));
+        }
+        e.classList.add('barras');
+      }
+      if(lateral){
+        const vert=nodo('div','vert'), der=nodo('div','der');
+        vert.append(nodo('span','','LAOL TECNO'));
+        der.append(cuerpo);
+        if(zona) der.append(zona);
+        e.append(vert,der);
+      }else{
+        e.append(nodo('div','marca','LAOL TECNO'),cuerpo);
+        if(zona) e.append(zona);
+      }
+      todas.push(e);
+    }
+  }
+  $('hojas').replaceChildren(...todas);
+  ajustar();
+  $('imprimir').disabled=!todas.length||hayError;
+  $('estado').textContent=hayError?'Corrige los códigos marcados en rojo antes de imprimir.':todas.length?`${pedidos.length} pedido(s), ${todas.length} etiqueta(s).`:$('datos').value.trim()?'No encontré números de pedido.':'Todavía no hay pedidos.';
+}
+
+function dibujar(){
+  const antes=new Map(pedidos.map(p=>[p.orig,p]));
+  pedidos=leer($('datos').value).map(p=>{
+    const a=antes.get(p.num), num=a?a.num:p.num, editado=!!(a&&a.nombreEditado);
+    // el nombre sale del cuadro de texto, salvo que lo hayas corregido a mano en la fila
+    return {orig:p.num,num,nombre:editado?a.nombre:(p.nombre||'Sin nombre'),nombreEditado:editado,piezas:a?.piezas||1,codigo:codigoDe(num)};
+  });
+  $('lista').replaceChildren(...pedidos.map(p=>{
+    const fila=nodo('div','fila'), nombre=nodo('input',''), piezas=nodo('input',''), rotulo=nodo('label','','Piezas ');
+    const numIn=nodo('input','num-in');
+    const cod=nodo('input','cod'), cw=nodo('label','cod-wrap','Código '), nuevo=nodo('button','nuevo','↻'), msg=nodo('span','err');
+    numIn.type='text'; numIn.value=p.num; numIn.maxLength=20; numIn.spellcheck=false; numIn.setAttribute('aria-label','N° de pedido');
+    numIn.oninput=()=>{
+      const nuevo=numIn.value.trim()||p.orig;
+      if(nuevo!==p.num){ codigos.delete(p.num); p.num=nuevo; codigos.set(p.num,p.codigo); }
+      etiquetas();
+    };
+    nombre.type='text'; nombre.value=p.nombre; nombre.setAttribute('aria-label','Cliente');
+    nombre.oninput=()=>{p.nombre=nombre.value; p.nombreEditado=true; etiquetas();};
+    piezas.type='number'; piezas.min=1; piezas.max=20; piezas.value=p.piezas;
+    piezas.oninput=()=>{p.piezas=Math.min(20,Math.max(1,Math.floor(+piezas.value)||1)); etiquetas();};
+    rotulo.append(piezas);
+    cod.type='text'; cod.value=p.codigo; cod.maxLength=30; cod.spellcheck=false; cod.autocomplete='off';
+    cod.setAttribute('aria-label','Código de barras');
+    cod.oninput=()=>{p.codigo=cod.value.trim(); codigos.set(p.num,p.codigo); etiquetas();};
+    nuevo.type='button'; nuevo.title='Generar otro código'; nuevo.setAttribute('aria-label','Generar otro código');
+    nuevo.onclick=()=>{p.codigo=generar(); codigos.set(p.num,p.codigo); cod.value=p.codigo; etiquetas();};
+    cw.append(cod,nuevo);
+    p.ui={inp:cod,msg};
+    fila.append(numIn,nombre,rotulo,cw,msg);
+    return fila;
+  }));
+  etiquetas();
+}
+
+$('barras').addEventListener('change',()=>{medidas(); etiquetas();});
+$('datos').addEventListener('input',dibujar);
+for(const id of ['tipo','ancho','alto']) $(id).addEventListener('input',medidas);
+try{ const d=localStorage.getItem('laol-diseno'); if(d==='lateral'||d==='clasico') $('diseno').value=d; }catch(e){}
+$('diseno').addEventListener('change',()=>{
+  try{ localStorage.setItem('laol-diseno',$('diseno').value); }catch(e){}
+  etiquetas();
+});
+$('imprimir').addEventListener('click',async()=>{
+  if(!$('barras').checked){ window.print(); return; }
+  if(sincronizado()){
+    // Antes de imprimir, Drive confirma que ningún código lo usó otro pedido (desde cualquier equipo)
+    $('imprimir').disabled=true;
+    try{
+      const r=await llamar('registrar',{items:pedidos.map(p=>({codigo:p.codigo,pedido:p.num}))});
+      if(r.conflictos&&r.conflictos.length){
+        for(const c of r.conflictos) hist.codes[c.codigo]=c.pedido;
+        guardar(); etiquetas();
+        return;
+      }
+      estadoSync('Conectado a Drive · códigos guardados.');
+    }catch(e){
+      estadoSync('No pude conectar con Drive ('+e.message+').');
+      if(!confirm('No pude conectar con Drive ('+e.message+').\n\nSi imprimes ahora, los códigos se guardan solo en este equipo y podrían repetirse con los de otra computadora (se subirán a Drive cuando haya conexión).\n\n¿Imprimir igual?')){ etiquetas(); return; }
+    }
+    etiquetas();
+  }
+  for(const p of pedidos){ hist.codes[p.codigo]=p.num; hist.last[p.num]=p.codigo; }
+  if(!guardar()) alert('No pude guardar el historial de códigos en este navegador; no se recordarán la próxima vez.');
+  window.print();
+});
+
+$('sync-url').value=SYNC.url; $('sync-clave').value=SYNC.clave;
+if(sincronizado()) $('sync').open=true;
+$('sync-guardar').addEventListener('click',()=>{
+  const url=$('sync-url').value.trim();
+  if(!url.startsWith('https://script.google.com/')){ estadoSync('La dirección debe empezar con https://script.google.com/ y terminar en /exec.'); return; }
+  SYNC={url,clave:$('sync-clave').value};
+  try{ localStorage.setItem('laol-sync',JSON.stringify(SYNC)); }catch(e){}
+  sincronizar();
+});
+$('sync-quitar').addEventListener('click',()=>{
+  SYNC={url:'',clave:''};
+  try{ localStorage.removeItem('laol-sync'); }catch(e){}
+  $('sync-url').value=''; $('sync-clave').value='';
+  estadoSync('Sin conectar: los códigos se recuerdan solo en este equipo.');
+});
+// Al volver a esta pestaña, trae lo que hayan impreso otros equipos
+window.addEventListener('focus',()=>{ if(sincronizado()&&Date.now()-ultimaSync>20000) sincronizar(); });
+if(sincronizado()) sincronizar();
+medidas();
+</script>
+</body>
+</html>
